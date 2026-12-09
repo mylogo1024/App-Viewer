@@ -2,6 +2,10 @@
 
 一个跨平台的 **APK / IPA / 类 APK 包信息查看工具**。纯 Java 实现（JDK 8+，零第三方依赖），可编译为直接运行的 JAR，在 **macOS / Windows / Linux** 上使用。
 
+![App Viewer 主界面](picture/image.png)
+
+*主界面：顶部工具栏、APK / IPA 概览与功能一览。*
+
 它在 APK Helper 这类工具的基础上补全了：
 
 | 能力 | 说明 |
