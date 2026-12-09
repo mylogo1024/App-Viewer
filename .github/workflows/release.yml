@@ -1,0 +1,128 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (default v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  jar:
+    name: Build JAR (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appviewer-jar
+          path: dist/AppViewer.jar
+          if-no-files-found: error
+
+  mac:
+    name: Build app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build
+        run: bash build.sh
+      - name: Verify bundled runtime
+        run: '"dist/App Viewer.app/Contents/MacOS/App Viewer" --version'
+      - name: Zip app
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/App Viewer.app" "App Viewer-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appviewer-mac
+          path: App Viewer-mac.zip
+          if-no-files-found: error
+
+  windows:
+    name: Build app (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build
+        run: build.bat
+      - name: Verify exe
+        run: '"dist\App Viewer\App Viewer.exe" --version'
+      - name: Zip app
+        shell: pwsh
+        run: Compress-Archive -Path "dist\App Viewer" -DestinationPath "App Viewer-win.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appviewer-win
+          path: App Viewer-win.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [jar, mac, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Resolve version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${INPUT_VERSION:-$REF_NAME}"
+          case "$VERSION" in
+            v*) ;;
+            *) VERSION="v$VERSION" ;;
+          esac
+          if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version: $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release version: $VERSION"
+      - name: Ensure tag exists
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git ls-remote --tags origin "refs/tags/$VERSION")" ]; then
+            git tag "$VERSION"
+            git push origin "$VERSION"
+          fi
+      - name: Create release
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          gh release create "$VERSION" artifacts/*/* \
+            --title "App Viewer $VERSION" \
+            --generate-notes
