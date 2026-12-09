@@ -95,19 +95,15 @@ public final class Association {
 
     public static String helpText() {
         if (isWindows()) {
-            return "Windows：写入 HKCU\\Software\\Classes 下的 .apk / .ipa 关联，无需管理员权限。"
-                    + "关联后可在 APK / IPA 文件右键选择「打开方式 → App Viewer」，"
-                    + "也可在「设置 → 应用 → 默认应用」中把 .apk / .ipa 指定给 App Viewer。";
+            return "Windows：为当前用户写入 .apk / .ipa 关联，无需管理员权限。\n"
+                    + "关联后可在文件右键「打开方式」中选择 App Viewer，或在「设置 → 应用 → 默认应用」中指定。";
         }
         if (isMac()) {
-            return "macOS：在 ~/Applications 生成 App Viewer.app（AppleScript 小程序，可接收 Finder 双击/拖放的 APK / IPA），"
-                    + "声明 APK 与 IPA 的 UTI（public.archive.apk / com.android.package-archive / com.apple.itunes.ipa）"
-                    + "并向 LaunchServices 注册。若本机安装了 duti（brew install duti），会自动把 .apk 与 .ipa 的默认打开方式设为 App Viewer；\n"
-                    + "注意：macOS 出于安全限制，部分情况下仍需用户在 Finder 手动确认一次："
-                    + "右键文件 → 显示简介 → 打开方式选择 App Viewer → 点「全部更改」。"
-                    + "程序会在关联成功后尝试自动打开当前文件的「显示简介」窗口；也可把文件拖到 App Viewer.app 图标上直接打开。";
+            return "macOS：在 ~/Applications 生成 App Viewer.app 并注册到系统，支持 Finder 双击或拖放 APK / IPA。\n"
+                    + "若本机装有 duti（brew install duti），会自动设为默认程序；否则请在 Finder 右键文件 →「显示简介」→「打开方式」选 App Viewer →「全部更改」。\n"
+                    + "也可直接把文件拖到 App Viewer.app 图标上打开。";
         }
-        return "Linux：写入 ~/.local/share/applications/appviewer.desktop 并通过 xdg-mime 设置默认程序。"
+        return "Linux：生成 ~/.local/share/applications/appviewer.desktop 并通过 xdg-mime 设置默认程序。\n"
                 + "部分桌面环境需要在文件管理器中手动确认一次。";
     }
 

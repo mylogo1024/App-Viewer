@@ -706,7 +706,8 @@ public final class SettingsDialog extends JDialog {
     // ------------------------------------------------------------ association
     private void associateFiles() {
         int answer = JOptionPane.showConfirmDialog(this,
-                Association.helpText() + "\n\n是否现在为当前用户设置 .apk / .ipa 文件关联？",
+                wrappedText(Association.helpText()
+                        + "\n\n是否现在为当前用户设置 .apk / .ipa 文件关联？", 12),
                 "关联 .apk / .ipa", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) {
             return;
@@ -717,7 +718,7 @@ public final class SettingsDialog extends JDialog {
 
     private void unassociateFiles() {
         int answer = JOptionPane.showConfirmDialog(this,
-                "将移除本程序创建的 .apk / .ipa 关联项（仅当前用户）。是否继续？",
+                wrappedText("将移除本程序创建的 .apk / .ipa 关联项（仅当前用户）。是否继续？", 4),
                 "取消关联", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) {
             return;
@@ -736,14 +737,23 @@ public final class SettingsDialog extends JDialog {
     }
 
     private void showResult(String title, String text) {
-        JTextArea area = new JTextArea(text == null ? "" : text, 14, 58);
+        JOptionPane.showMessageDialog(this, wrappedText(text, 14), title,
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** 长文本用可换行文本框展示，宽度跟随设置窗口但不超出屏幕，避免不换行的 JLabel 撑宽对话框。 */
+    private JComponent wrappedText(String text, int rows) {
+        JTextArea area = new JTextArea(text == null ? "" : text, rows, 60);
         area.setEditable(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setFont(Theme.UI);
         area.setCaretPosition(0);
         area.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        JOptionPane.showMessageDialog(this, new JScrollPane(area), title, JOptionPane.INFORMATION_MESSAGE);
+        JScrollPane pane = new JScrollPane(area);
+        int width = Math.min(760, Math.max(480, getWidth() - 80));
+        pane.setPreferredSize(new Dimension(width, Math.min(420, rows * 18 + 24)));
+        return pane;
     }
 
     private static String messageOf(Throwable error) {
