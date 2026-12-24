@@ -646,8 +646,9 @@ public final class EnvironmentManager {
     /**
      * 下载到文件：失败自动重试，并用 {@code .part} + Range 续传，避免慢网络下一次超时前功尽弃。
      */
-    private static void downloadToFile(String address, File dest, Progress p, String label,
-                                       int maxAttempts) throws IOException {
+    /** 带重试与断点续传的文件下载，供依赖补齐与程序自更新共用。 */
+    public static void downloadToFile(String address, File dest, Progress p, String label,
+                                      int maxAttempts) throws IOException {
         File parent = dest.getParentFile();
         if (parent != null) {
             ensureDir(parent);

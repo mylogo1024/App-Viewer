@@ -13,6 +13,7 @@ import com.macapkinfo.parse.IpaAnalyzer;
 import com.macapkinfo.ui.MainFrame;
 import com.macapkinfo.ui.Theme;
 import com.macapkinfo.util.JadxLauncher;
+import com.macapkinfo.util.Updater;
 
 import javax.swing.SwingUtilities;
 import java.io.File;
@@ -25,7 +26,7 @@ import java.util.List;
 /** 入口：GUI / 命令行两种模式。 */
 public final class Main {
 
-    private static final String VERSION = "App Viewer 1.0.2";
+    private static final String VERSION = "App Viewer " + Updater.VERSION;
 
     private Main() {
     }
@@ -170,6 +171,7 @@ public final class Main {
                 MainFrame frame = new MainFrame(initial);
                 frame.setVisible(true);
                 frame.checkEnvironmentOnStartup();
+                frame.checkUpdateOnStartup();
             }
         });
     }

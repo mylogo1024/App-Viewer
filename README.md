@@ -62,7 +62,7 @@ build.bat
 - `dist/AppViewer.jar`：含 `Main-Class` 清单，可直接 `java -jar` 运行
 - `dist/App Viewer.app`（macOS）/ `dist\App Viewer\App Viewer.exe`（Windows）：自带 Java 运行时的应用包，双击即可运行，不需要目标电脑安装 Java。构建时用 `jlink` 生成精简运行时（去调试信息、常量字符串共享），应用约 50 MB，压缩成 zip 分发约 19 MB
 - 应用包跟随构建机器：Apple Silicon 上构建出 arm64 版，Intel Mac 上构建出 x64 版；Windows 版需在 Windows 上构建
-- GitHub Release 同时提供 macOS 两个架构的独立应用包：`App Viewer-mac-arm64.zip`（Apple Silicon）与 `App Viewer-mac-x64.zip`（Intel），按自己电脑的芯片下载即可；Windows 版为 `App Viewer-win.zip`，跨平台 JAR 为 `AppViewer.jar`
+- GitHub Release 同时提供 macOS 两个架构的独立应用包：`AppViewer-mac-arm64.zip`（Apple Silicon）与 `AppViewer-mac-x64.zip`（Intel），按自己电脑的芯片下载即可；Windows 版为 `AppViewer-win.zip`，跨平台 JAR 为 `AppViewer.jar`（旧版 v1.0.2 资产名中的空格被 GitHub 转为点，如 `App.Viewer-mac-arm64.zip`，自动更新已兼容）
 
 ## 3. 运行
 
@@ -96,7 +96,8 @@ GUI 用法：
 7. 点击工具栏「安装到设备」可检测设备并安装当前 APK，详见第 5 节；
 8. 点击工具栏「jadx 打开」或「工具 → 使用 jadx 打开」可用 jadx-gui 反编译当前 APK，详见第 6 节；卡住关不掉时点「关闭 jadx」；
 9. 点击工具栏「实时日志」或「工具 → 实时日志 (logcat)」可查看设备实时日志，详见第 7 节；
-10. 「设置…」集中管理依赖环境、文件关联与启动检测：「帮助 → 设置…」始终可用；macOS 上系统应用菜单通常还会在「关于 App Viewer」下方提供原生「设置…」（`Cmd + ,`）。
+10. 「设置…」集中管理依赖环境、文件关联与启动检测：「帮助 → 设置…」始终可用；macOS 上系统应用菜单通常还会在「关于 App Viewer」下方提供原生「设置…」（`Cmd + ,`）；
+11. **版本更新**：启动时自动后台查询 GitHub 最新发行版，若当前版本与线上不一致会提示「自动更新 / 手动下载 / 暂时不 / 忽略此版本」；自动更新会下载与当前系统及芯片匹配的安装包并直接覆盖当前安装，完成后可一键重启；手动下载则打开 GitHub 最新发行版页面自行下载。也可随时通过「帮助 → 检查更新…」手动检查。
 
 ## 4. 命令行模式
 

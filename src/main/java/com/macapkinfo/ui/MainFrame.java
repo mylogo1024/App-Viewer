@@ -9,6 +9,7 @@ import com.macapkinfo.util.Digests;
 import com.macapkinfo.util.EnvironmentManager;
 import com.macapkinfo.util.JadxLauncher;
 import com.macapkinfo.util.NativeDialogs;
+import com.macapkinfo.util.Updater;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -28,6 +29,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.ProgressMonitor;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -48,6 +50,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -58,7 +61,8 @@ import java.util.Map;
 /** 主窗口。 */
 public final class MainFrame extends JFrame {
 
-    private static final String APP_TITLE = "App Viewer 1.0  ·  APK / IPA / 类 APK 包信息查看工具";
+    private static final String APP_TITLE = "App Viewer " + Updater.VERSION
+            + "  ·  APK / IPA / 类 APK 包信息查看工具";
     private static final int ENV_AUTO = 0;
     private static final int ENV_NEVER = 1;
     private static final int ENV_LATER = 2;
@@ -81,6 +85,10 @@ public final class MainFrame extends JFrame {
     private File currentFile;
     /** 启动依赖提示里「以后自动下载」复选框，仅在提示期间非空。 */
     private JCheckBox envAutoDownloadChoice;
+    /** 启动依赖提示弹窗期间为 true，避免与版本更新提示叠开。 */
+    private boolean envPromptActive;
+    /** 启动阶段已弹过依赖提示时，更新提示只写状态栏，避免连续弹窗。 */
+    private boolean startupPromptShown;
     /** 详情页按需构建：占位面板 → 真正的标签页，避免打开大 APK 时一次性构建全部表格。 */
     private final Map<JPanel, TabBuilder> lazyTabs = new java.util.IdentityHashMap<JPanel, TabBuilder>();
 
@@ -191,6 +199,218 @@ public final class MainFrame extends JFrame {
                 }.execute();
             }
         });
+    }
+
+    /** 启动后后台检测 GitHub 最新版本；网络异常静默处理，不打断正常使用。 */
+    public void checkUpdateOnStartup() {
+        new SwingWorker<Updater.Release, Void>() {
+            @Override
+            protected Updater.Release doInBackground() {
+                try {
+                    return Updater.latest();
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+
+            @Override
+            protected void done() {
+                Updater.Release latest;
+                try {
+                    latest = get();
+                } catch (Exception e) {
+                    return;
+                }
+                if (latest == null || !Updater.differs(Updater.VERSION, latest.version)
+                        || Updater.isIgnored(latest.version)) {
+                    return;
+                }
+                if (envPromptActive || startupPromptShown) {
+                    status.setText("发现新版本 " + latest.version + "，可在「帮助 → 检查更新」中更新");
+                    return;
+                }
+                showUpdatePrompt(latest);
+            }
+        }.execute();
+    }
+
+    /** 手动检查更新：无论是否有更新都会给出明确反馈。 */
+    private void checkUpdateNow() {
+        status.setText("正在检查 GitHub 最新版本…");
+        new SwingWorker<Updater.Release, Void>() {
+            @Override
+            protected Updater.Release doInBackground() {
+                try {
+                    return Updater.latest();
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+
+            @Override
+            protected void done() {
+                Updater.Release latest;
+                try {
+                    latest = get();
+                } catch (Exception e) {
+                    latest = null;
+                }
+                if (latest == null) {
+                    status.setText("检查更新失败，可稍后重试");
+                    showText("检查更新失败",
+                            "无法连接到 GitHub 获取最新版本，请检查网络后重试。\n\n"
+                                    + "也可直接访问发行版页面手动查看：\n" + Updater.releasesPage());
+                    return;
+                }
+                if (!Updater.differs(Updater.VERSION, latest.version)) {
+                    status.setText("当前已是最新版本 " + Updater.VERSION);
+                    JOptionPane.showMessageDialog(MainFrame.this,
+                            "当前已是最新版本：" + Updater.VERSION, "检查更新",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                showUpdatePrompt(latest);
+            }
+        }.execute();
+    }
+
+    private void showUpdatePrompt(final Updater.Release latest) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("当前版本：").append(Updater.VERSION).append('\n');
+        sb.append("线上版本：").append(latest.version).append("（").append(latest.tag).append("）\n");
+        if (latest.publishedAt != null && latest.publishedAt.length() > 0) {
+            sb.append("发布时间：").append(latest.publishedAt).append('\n');
+        }
+        Updater.Target target = Updater.detectTarget();
+        String asset = Updater.expectedAsset(target);
+        if (asset != null) {
+            sb.append("自动更新包：").append(asset).append('\n');
+            if (target != null) {
+                sb.append("覆盖安装到：").append(target.path.getAbsolutePath()).append('\n');
+            }
+        }
+        if (latest.notes != null && latest.notes.trim().length() > 0) {
+            String notes = latest.notes.trim();
+            if (notes.length() > 600) {
+                notes = notes.substring(0, 600) + "…";
+            }
+            sb.append("\n更新说明：\n").append(notes).append('\n');
+        }
+        sb.append("\n「自动更新」会下载对应系统/芯片的安装包并直接覆盖当前安装，完成后可重启生效；\n")
+                .append("「手动下载」会打开 GitHub 最新发行版页面，由您自行选择下载。");
+
+        JTextArea text = new JTextArea(sb.toString(), 15, 62);
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        text.setFont(Theme.UI);
+        text.setCaretPosition(0);
+        text.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        Object[] options = {"自动更新", "手动下载", "暂时不", "忽略此版本"};
+        int choice = JOptionPane.showOptionDialog(this, new JScrollPane(text), "发现可用更新",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+        if (choice == 1) {
+            openReleasesPage(latest.pageUrl);
+        } else if (choice == 3) {
+            Updater.setIgnored(latest.version);
+            status.setText("已忽略版本 " + latest.version);
+        } else if (choice == 0) {
+            performAutoUpdate(latest);
+        }
+    }
+
+    private void openReleasesPage(String url) {
+        try {
+            Updater.openUrl(url);
+        } catch (IOException e) {
+            status.setText("无法打开浏览器，请手动访问 " + url);
+            showText("手动下载", "请在浏览器中打开以下地址下载安装包：\n\n" + url
+                    + "\n\n自动打开失败：" + e.getMessage());
+        }
+    }
+
+    private void performAutoUpdate(final Updater.Release latest) {
+        final ProgressMonitor monitor = new ProgressMonitor(this, "正在下载并安装更新",
+                "准备…", 0, 100);
+        monitor.setMillisToDecideToPopup(0);
+        monitor.setMillisToPopup(0);
+        new SwingWorker<String, String>() {
+            @Override
+            protected String doInBackground() {
+                try {
+                    return Updater.downloadAndInstall(latest, new EnvironmentManager.Progress() {
+                        public void on(String message, int percent) {
+                            publish(message + "|" + percent);
+                        }
+
+                        public boolean canceled() {
+                            return monitor.isCanceled();
+                        }
+                    });
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+
+            @Override
+            protected void process(List<String> chunks) {
+                String last = chunks.get(chunks.size() - 1);
+                int sep = last.lastIndexOf('|');
+                if (sep < 0) {
+                    monitor.setNote(last);
+                    return;
+                }
+                monitor.setNote(last.substring(0, sep));
+                try {
+                    monitor.setProgress(Integer.parseInt(last.substring(sep + 1)));
+                } catch (NumberFormatException ignored) {
+                    // 忽略非法进度值
+                }
+            }
+
+            @Override
+            protected void done() {
+                monitor.close();
+                try {
+                    String message = get();
+                    status.setText("已更新至 " + latest.version);
+                    Updater.Target target = Updater.detectTarget();
+                    if (target != null && Updater.Target.WIN_APP.equals(target.kind)) {
+                        showText("更新完成", message + "\n\n应用即将自动重启。");
+                        System.exit(0);
+                        return;
+                    }
+                    int restart = JOptionPane.showConfirmDialog(MainFrame.this,
+                            message + "\n\n是否立即重启 App Viewer 以使用新版本？",
+                            "更新完成", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                    if (restart == JOptionPane.YES_OPTION) {
+                        try {
+                            Updater.restart(target);
+                        } catch (IOException ignored) {
+                            // 自动重启失败时由用户手动打开
+                        }
+                        System.exit(0);
+                    } else {
+                        showText("更新完成", message + "\n\n新版本将在下次启动时生效。");
+                    }
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() == null ? e : e.getCause();
+                    if (cause instanceof EnvironmentManager.CanceledException) {
+                        status.setText("已取消更新");
+                        return;
+                    }
+                    status.setText("自动更新失败：" + cause.getMessage());
+                    int open = JOptionPane.showConfirmDialog(MainFrame.this,
+                            "自动更新失败：" + cause.getMessage()
+                                    + "\n\n是否打开 GitHub 最新发行版页面手动下载？",
+                            "自动更新失败", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    if (open == JOptionPane.YES_OPTION) {
+                        openReleasesPage(latest.pageUrl);
+                    }
+                }
+            }
+        }.execute();
     }
 
     @Override
@@ -395,6 +615,12 @@ public final class MainFrame extends JFrame {
                 showText("使用说明", usageText());
             }
         });
+        JMenuItem checkUpdate = item("检查更新…", null);
+        checkUpdate.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                checkUpdateNow();
+            }
+        });
         JMenuItem about = item("关于", null);
         about.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
@@ -402,6 +628,7 @@ public final class MainFrame extends JFrame {
             }
         });
         help.add(usage);
+        help.add(checkUpdate);
         help.addSeparator();
         help.add(about);
         // 始终提供「设置」入口：macOS 原生应用菜单的偏好项在部分 JDK / 系统组合下不显示，
@@ -1503,9 +1730,12 @@ public final class MainFrame extends JFrame {
         panel.add(auto, BorderLayout.SOUTH);
 
         Object[] options = {"一键下载并配置（推荐）", "以后再说", "不再提示"};
+        envPromptActive = true;
+        startupPromptShown = true;
         int choice = JOptionPane.showOptionDialog(this, panel, "依赖环境检测",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
         envAutoDownloadChoice = null;
+        envPromptActive = false;
         if (choice == 1) {
             return ENV_LATER;
         }
@@ -1649,7 +1879,7 @@ public final class MainFrame extends JFrame {
     }
 
     private static String aboutText() {
-        return "App Viewer 1.0\n\n"
+        return "App Viewer " + Updater.VERSION + "\n\n"
                 + "一个跨平台的 APK / IPA / 类 APK 包信息查看工具，纯 Java 实现（JDK 8+，无第三方依赖）。\n"
                 + "Android（APK）能力：\n"
                 + "  · APK 签名 MD5 与签名方式（v1 / v2 / v3 / v3.1 / v4）\n"

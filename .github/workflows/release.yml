@@ -42,11 +42,11 @@ jobs:
           - runner: macos-latest      # Apple Silicon (arm64)
             arch: arm64
             file_arch: arm64
-            zip: App Viewer-mac-arm64.zip
+            zip: AppViewer-mac-arm64.zip
           - runner: macos-15-intel    # Intel (x86_64)
             arch: x64
             file_arch: x86_64
-            zip: App Viewer-mac-x64.zip
+            zip: AppViewer-mac-x64.zip
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -93,11 +93,11 @@ jobs:
         run: '"dist\App Viewer\App Viewer.exe" --version'
       - name: Zip app
         shell: pwsh
-        run: Compress-Archive -Path "dist\App Viewer" -DestinationPath "App Viewer-win.zip"
+        run: Compress-Archive -Path "dist\App Viewer" -DestinationPath "AppViewer-win.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: appviewer-win
-          path: App Viewer-win.zip
+          path: AppViewer-win.zip
           if-no-files-found: error
 
   release:
