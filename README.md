@@ -62,6 +62,7 @@ build.bat
 - `dist/AppViewer.jar`：含 `Main-Class` 清单，可直接 `java -jar` 运行
 - `dist/App Viewer.app`（macOS）/ `dist\App Viewer\App Viewer.exe`（Windows）：自带 Java 运行时的应用包，双击即可运行，不需要目标电脑安装 Java。构建时用 `jlink` 生成精简运行时（去调试信息、常量字符串共享），应用约 50 MB，压缩成 zip 分发约 19 MB
 - 应用包跟随构建机器：Apple Silicon 上构建出 arm64 版，Intel Mac 上构建出 x64 版；Windows 版需在 Windows 上构建
+- GitHub Release 同时提供 macOS 两个架构的独立应用包：`App Viewer-mac-arm64.zip`（Apple Silicon）与 `App Viewer-mac-x64.zip`（Intel），按自己电脑的芯片下载即可；Windows 版为 `App Viewer-win.zip`，跨平台 JAR 为 `AppViewer.jar`
 
 ## 3. 运行
 

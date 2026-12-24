@@ -38,7 +38,16 @@ public final class Association {
         return !isWindows() && !isMac();
     }
 
+    /** macOS 上优先使用用户安装到 /Applications 的 jar，避免关联指向开发目录或应用包内部路径。 */
+    private static final String INSTALLED_JAR_MAC = "/Applications/AppViewer.jar";
+
     public static String currentJar() {
+        if (isMac()) {
+            File installed = new File(INSTALLED_JAR_MAC);
+            if (installed.isFile()) {
+                return installed.getAbsolutePath();
+            }
+        }
         try {
             File f = new File(Association.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             if (f.isFile()) {
@@ -387,8 +396,8 @@ public final class Association {
                 + "  <key>CFBundlePackageType</key><string>APPL</string>\n"
                 + "  <key>CFBundleSignature</key><string>aplt</string>\n"
                 + "  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n"
-                + "  <key>CFBundleShortVersionString</key><string>1.0</string>\n"
-                + "  <key>CFBundleVersion</key><string>1.0</string>\n"
+                + "  <key>CFBundleShortVersionString</key><string>1.0.2</string>\n"
+                + "  <key>CFBundleVersion</key><string>1.0.2</string>\n"
                 + "  <key>LSMinimumSystemVersion</key><string>10.10</string>\n"
                 + "  <key>NSAppleScriptEnabled</key><true/>\n"
                 + "  <key>UTImportedTypeDeclarations</key>\n  <array>\n    <dict>\n"

@@ -25,7 +25,7 @@ import java.util.List;
 /** 入口：GUI / 命令行两种模式。 */
 public final class Main {
 
-    private static final String VERSION = "App Viewer 1.0";
+    private static final String VERSION = "App Viewer 1.0.2";
 
     private Main() {
     }
