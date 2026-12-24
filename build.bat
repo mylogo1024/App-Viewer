@@ -46,9 +46,9 @@ if not errorlevel 1 (
   if exist build\runtime-min\bin\java.exe set "RUNTIME_OK=1"
 )
 if defined RUNTIME_OK (
-  jpackage --type app-image --name "App Viewer" --dest dist --input build\appinput --main-jar AppViewer.jar --main-class com.macapkinfo.Main --app-version 1.0.2 --runtime-image build\runtime-min --java-options -Xmx2048m
+  jpackage --type app-image --name "App Viewer" --dest dist --input build\appinput --main-jar AppViewer.jar --main-class com.macapkinfo.Main --app-version 1.0.3 --runtime-image build\runtime-min --java-options -Xmx2048m
 ) else (
-  jpackage --type app-image --name "App Viewer" --dest dist --input build\appinput --main-jar AppViewer.jar --main-class com.macapkinfo.Main --app-version 1.0.2 --add-modules java.desktop,java.prefs,java.logging,java.xml --java-options -Xmx2048m
+  jpackage --type app-image --name "App Viewer" --dest dist --input build\appinput --main-jar AppViewer.jar --main-class com.macapkinfo.Main --app-version 1.0.3 --add-modules java.desktop,java.prefs,java.logging,java.xml --java-options -Xmx2048m
 )
 if errorlevel 1 (
   echo WARNING: jpackage failed, app image skipped. The jar still works via run.bat.
