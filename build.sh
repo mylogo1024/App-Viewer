@@ -63,7 +63,7 @@ fi
 if command -v jpackage >/dev/null 2>&1; then
   if jpackage --type app-image "${APP_NAME[@]}" --dest "$DIST" \
       --input "$BUILD/appinput" --main-jar AppViewer.jar --main-class com.macapkinfo.Main \
-      --app-version 1.0.4 "${RUNTIME_OPT[@]}" \
+      --app-version 1.0.5 "${RUNTIME_OPT[@]}" \
       --java-options -Xmx2048m >/dev/null 2>&1; then
     if "$APP_BIN" --version >/dev/null 2>&1; then
       echo "应用包完成: ${APP}（$(du -sh "$APP" | cut -f1)，双击运行，已内置 Java，无需安装）"

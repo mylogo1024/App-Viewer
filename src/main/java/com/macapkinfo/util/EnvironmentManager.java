@@ -408,7 +408,8 @@ public final class EnvironmentManager {
         throw new IOException(last == null ? "下载失败" : last.getMessage());
     }
 
-    private static String sha256Hex(File file) throws IOException {
+    /** 计算文件 SHA-256（小写十六进制），供依赖与程序更新包校验共用。 */
+    public static String sha256Hex(File file) throws IOException {
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             FileInputStream in = new FileInputStream(file);

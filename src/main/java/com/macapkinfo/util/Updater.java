@@ -14,7 +14,9 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
@@ -26,16 +28,28 @@ import java.util.zip.ZipFile;
 /**
  * App Viewer 版本更新：查询 GitHub 最新发行版，按当前平台下载对应安装包并覆盖安装。
  *
- * <p>所有网络请求只访问本项目的 GitHub Releases 接口及其官方下载域名；
- * 下载复用 {@link EnvironmentManager#downloadToFile} 的重试与断点续传能力。</p>
+ * <p>版本接口直连 GitHub API，失败时回退到镜像；安装包下载复用
+ * {@link EnvironmentManager#downloadToFile} 的重试与断点续传能力，镜像下载强制校验官方 SHA-256。</p>
  */
 public final class Updater {
 
     /** 当前程序版本，与 build.sh / build.bat / Info.plist 保持一致。 */
-    public static final String VERSION = "1.0.4";
+    public static final String VERSION = "1.0.5";
 
     private static final String REPO = "mylogo1024/App-Viewer";
-    private static final String LATEST_API = "https://api.github.com/repos/" + REPO + "/releases/latest";
+    private static final String API_PATH = "repos/" + REPO + "/releases/latest";
+    private static final String LATEST_API = "https://api.github.com/" + API_PATH;
+    /** GitHub API 国内直连常超时，按顺序回退到可用镜像。 */
+    private static final String[] API_SOURCES = {
+            LATEST_API,
+            "https://gh-proxy.com/https://api.github.com/" + API_PATH,
+            "https://ghfast.top/https://api.github.com/" + API_PATH
+    };
+    /** 安装包下载镜像前缀（仅在拿到官方 SHA-256 时启用并强制校验）。 */
+    private static final String[] DOWNLOAD_MIRRORS = {
+            "https://gh-proxy.com/",
+            "https://ghfast.top/"
+    };
     private static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases/latest";
     private static final String PREF_IGNORE_VERSION = "ignoreUpdateVersion";
     private static final Preferences PREFS = Preferences.userNodeForPackage(Updater.class);
@@ -46,6 +60,7 @@ public final class Updater {
     private static final Pattern PUBLISHED_AT = Pattern.compile("\"published_at\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern BODY = Pattern.compile("\"body\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
     private static final Pattern ASSET_URL = Pattern.compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ASSET_DIGEST = Pattern.compile("\"digest\"\\s*:\\s*\"(sha256:[0-9a-fA-F]+)\"");
     private static final Pattern VERSION_CHARS = Pattern.compile("(\\d+(?:\\.\\d+)*)");
 
     private Updater() {
@@ -60,9 +75,11 @@ public final class Updater {
         public final String notes;
         public final String assetName;
         public final String assetUrl;
+        /** 官方资产 SHA-256（sha256:...），用于校验镜像下载的完整性；无则为 null。 */
+        public final String assetDigest;
 
         Release(String version, String tag, String pageUrl, String publishedAt,
-                String notes, String assetName, String assetUrl) {
+                String notes, String assetName, String assetUrl, String assetDigest) {
             this.version = version;
             this.tag = tag;
             this.pageUrl = pageUrl;
@@ -70,6 +87,7 @@ public final class Updater {
             this.notes = notes;
             this.assetName = assetName;
             this.assetUrl = assetUrl;
+            this.assetDigest = assetDigest;
         }
     }
 
@@ -118,7 +136,8 @@ public final class Updater {
         Target target = detectTarget();
         String assetName = target == null ? null : expectedAsset(target);
         String assetUrl = assetName == null ? null : findAsset(json, assetName);
-        return new Release(version, tagName, page, published, notes, assetName, assetUrl);
+        String assetDigest = assetUrl == null ? null : findAssetDigest(json, assetUrl);
+        return new Release(version, tagName, page, published, notes, assetName, assetUrl, assetDigest);
     }
 
     /** 当前版本与线上不一致（含低于线上）时返回 true。 */
@@ -194,7 +213,7 @@ public final class Updater {
         }
         File tmp = Files.createTempDirectory("appviewer-update-").toFile();
         File download = new File(tmp, asset);
-        EnvironmentManager.downloadToFile(url, download, progress, "更新包", 3);
+        downloadVerified(url, release.assetDigest, download, progress);
 
         if (Target.MAC_APP.equals(target.kind)) {
             return installMacApp(download, target.path, tmp, progress);
@@ -353,20 +372,34 @@ public final class Updater {
     }
 
     // ------------------------------------------------------------------ helpers
+    /** 直连 GitHub API 失败时依次回退到镜像，任一成功即返回。 */
     private static String readLatestJson() throws IOException {
         IOException last = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (String api : API_SOURCES) {
+            try {
+                return fetchJson(api);
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        throw new IOException("获取 GitHub 最新版本失败（直连与镜像均不可用）："
+                + (last == null ? "未知错误" : last.getMessage()));
+    }
+
+    private static String fetchJson(String api) throws IOException {
+        IOException last = null;
+        for (int attempt = 1; attempt <= 2; attempt++) {
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(LATEST_API).openConnection();
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(15000);
+                c = (HttpURLConnection) new URL(api).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
                 c.setInstanceFollowRedirects(true);
                 c.setRequestProperty("User-Agent", "AppViewer/" + VERSION);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
                 int code = c.getResponseCode();
                 if (code != 200) {
-                    throw new IOException("GitHub 接口返回 HTTP " + code);
+                    throw new IOException("HTTP " + code);
                 }
                 InputStream in = c.getInputStream();
                 StringBuilder sb = new StringBuilder();
@@ -382,11 +415,15 @@ public final class Updater {
                 } finally {
                     in.close();
                 }
-                return sb.toString();
+                String json = sb.toString();
+                if (!json.contains("\"tag_name\"")) {
+                    throw new IOException("响应不是有效的发行版数据");
+                }
+                return json;
             } catch (IOException e) {
                 last = e;
-                if (attempt < 3) {
-                    sleepQuietly(1000L * attempt);
+                if (attempt < 2) {
+                    sleepQuietly(600L);
                 }
             } finally {
                 if (c != null) {
@@ -394,7 +431,44 @@ public final class Updater {
                 }
             }
         }
-        throw new IOException("获取 GitHub 最新版本失败：" + (last == null ? "未知错误" : last.getMessage()));
+        throw new IOException(api + ": " + (last == null ? "未知错误" : last.getMessage()));
+    }
+
+    /**
+     * 下载安装包并校验官方 SHA-256：直连失败或校验不通过时依次尝试镜像，
+     * 镜像仅在拿到官方摘要时启用，避免第三方源篡改。
+     */
+    private static void downloadVerified(String url, String digest, File dest,
+                                         EnvironmentManager.Progress progress) throws IOException {
+        List<String> sources = new ArrayList<String>();
+        sources.add(url);
+        boolean hasDigest = digest != null && digest.startsWith("sha256:");
+        if (hasDigest && url != null && url.contains("://github.com/")) {
+            for (String mirror : DOWNLOAD_MIRRORS) {
+                sources.add(mirror + url);
+            }
+        }
+        IOException last = null;
+        for (String source : sources) {
+            try {
+                EnvironmentManager.downloadToFile(source, dest, progress, "更新包", 2);
+                if (hasDigest) {
+                    String actual = EnvironmentManager.sha256Hex(dest);
+                    if (!digest.substring("sha256:".length()).equalsIgnoreCase(actual)) {
+                        deleteQuietly(dest);
+                        deleteQuietly(new File(dest.getAbsolutePath() + ".part"));
+                        last = new IOException("下载文件校验失败（SHA-256 不一致）");
+                        continue;
+                    }
+                }
+                return;
+            } catch (EnvironmentManager.CanceledException e) {
+                throw e;
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        throw new IOException("更新包下载失败：" + (last == null ? "未知错误" : last.getMessage()));
     }
 
     private static String findAsset(String json, String name) {
@@ -411,6 +485,40 @@ public final class Updater {
             if (assetKey(base).equals(assetKey(name))) {
                 return url;
             }
+        }
+        return null;
+    }
+
+    /** 提取与指定资产 URL 同属一个 asset 对象的官方 sha256 摘要。 */
+    private static String findAssetDigest(String json, String assetUrl) {
+        Matcher m = ASSET_URL.matcher(json);
+        while (m.find()) {
+            String url = unescape(m.group(1));
+            if (!url.equals(assetUrl)) {
+                continue;
+            }
+            int pos = m.start();
+            int depth = 0;
+            int start = -1;
+            for (int i = pos; i >= 0; i--) {
+                char c = json.charAt(i);
+                if (c == '}') {
+                    depth++;
+                } else if (c == '{') {
+                    if (depth == 0) {
+                        start = i;
+                        break;
+                    }
+                    depth--;
+                }
+            }
+            if (start >= 0) {
+                Matcher d = ASSET_DIGEST.matcher(json.substring(start, pos));
+                if (d.find()) {
+                    return d.group(1);
+                }
+            }
+            return null;
         }
         return null;
     }
