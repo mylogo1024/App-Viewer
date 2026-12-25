@@ -39,11 +39,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15          # Apple Silicon (arm64)，避开 macos-latest 的拥堵池
+          # 两个架构都在稳定的 Intel runner 上构建：arm64 通过 host jlink + arm64 jmods 交叉生成，
+          # 彻底避开 GitHub macOS arm64 runner 的容量排队与内部错误。
+          - runner: macos-15-intel
             arch: arm64
             file_arch: arm64
             zip: AppViewer-mac-arm64.zip
-          - runner: macos-15-intel    # Intel (x86_64)
+          - runner: macos-15-intel
             arch: x64
             file_arch: x86_64
             zip: AppViewer-mac-x64.zip
@@ -54,7 +56,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build
+      - name: Build (arm64 cross-compile)
+        if: matrix.arch == 'arm64'
+        run: bash build-mac-arm64.sh
+      - name: Build (x64 native)
+        if: matrix.arch == 'x64'
         run: bash build.sh
       - name: Verify bundled runtime
         env:
@@ -62,9 +68,11 @@ jobs:
         run: |
           BIN="dist/App Viewer.app/Contents/MacOS/App Viewer"
           JAVA="dist/App Viewer.app/Contents/runtime/Contents/Home/bin/java"
-          "$BIN" --version
           file "$JAVA"
           file "$JAVA" | grep -q "$EXPECTED_ARCH" || { echo "Runtime architecture mismatch (expected $EXPECTED_ARCH)" >&2; exit 1; }
+      - name: Verify launcher (x64 native only)
+        if: matrix.arch == 'x64'
+        run: '"dist/App Viewer.app/Contents/MacOS/App Viewer" --version'
       - name: Zip app
         env:
           ZIP: ${{ matrix.zip }}
