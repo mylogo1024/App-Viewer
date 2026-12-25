@@ -144,6 +144,47 @@ jobs:
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          gh release create "$VERSION" artifacts/*/* \
-            --title "App Viewer $VERSION" \
-            --generate-notes
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION 已存在，补传/更新资产…"
+            gh release upload "$VERSION" artifacts/*/* --clobber
+          else
+            gh release create "$VERSION" artifacts/*/* \
+              --title "App Viewer $VERSION" \
+              --generate-notes
+          fi
+      - name: Verify release
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          REQUIRED="AppViewer.jar AppViewer-mac-arm64.zip AppViewer-mac-x64.zip AppViewer-win.zip"
+          INFO=""
+          for attempt in 1 2 3; do
+            if INFO=$(gh release view "$VERSION" --json tagName,isDraft,assets 2>/dev/null); then
+              break
+            fi
+            echo "Release 尚不可见，等待重试 ($attempt/3)…"
+            sleep 10
+          done
+          if [ -z "$INFO" ]; then
+            echo "发布检测失败：未找到 Release $VERSION" >&2
+            exit 1
+          fi
+          if [ "$(printf '%s' "$INFO" | jq -r '.isDraft')" != "false" ]; then
+            echo "发布检测失败：Release $VERSION 仍为草稿" >&2
+            exit 1
+          fi
+          MISSING=0
+          for name in $REQUIRED; do
+            SIZE=$(printf '%s' "$INFO" | jq -r --arg n "$name" '.assets[]? | select(.name == $n) | .size // empty')
+            if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
+              echo "发布检测失败：资产缺失或为空 $name" >&2
+              MISSING=1
+              continue
+            fi
+            echo "校验通过: $name ($SIZE bytes)"
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+          echo "发布成功：$VERSION（4 个资产齐全）"
