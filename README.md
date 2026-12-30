@@ -15,7 +15,7 @@
 | IPA 签名与描述文件 | `embedded.mobileprovision` 类型（企业 / Ad Hoc / 开发 / App Store）、描述文件名称、App ID、Team ID / 名称、创建与过期时间、授权设备数、`get-task-allow`；证书 Subject / 颁发者 / 有效期 / SHA-1 / SHA-256 / 公钥 |
 | IPA 权限与结构 | Entitlements 授权项、`NS*UsageDescription` 隐私权限（按高/中/低敏感度分级）、Mach-O 架构与 FairPlay 加密（cryptid）、内嵌框架 / 动态库 / App 扩展、ATS、URL Scheme、后台模式 |
 | 应用图标 | 按密度择优选取最高分辨率图标；支持自适应图标（adaptive-icon）两层合成与 vector drawable 渲染，WebP 在 macOS 上自动转码显示 |
-| 文件摘要 | 签名 MD5（APK 签名证书指纹）、签名方式、大小、ZIP 条目数、压缩率、**zipalign 4 字节对齐状态**（不再计算整文件 MD5/SHA，打开大包更快） |
+| 文件摘要 | **文件 MD5**（APK / IPA 文件本身的 MD5，用于校验下载包完整性）、签名 MD5（APK 签名证书指纹）、签名方式、大小、ZIP 条目数、压缩率、**zipalign 4 字节对齐状态** |
 | 证书指纹 | **证书 MD5、SHA-1、SHA-256**（对 X.509 证书 DER 编码计算，冒号分隔显示），Subject / Issuer / 序列号 / 有效期 / 签名算法 / 公钥位数 |
 | 签名方案 | **v1 / v2 / v3 / v3.1 / v4** 总览表，含最低 Android 版本、证据、签名者 SDK 范围、证书链与跨方案证书一致性 |
 | 权限清单 | `uses-permission`、`uses-permission-sdk-23`、自定义 `permission`、权限组/权限树；含危险权限、特殊/高敏感权限分级与中文说明、`maxSdkVersion` |
@@ -89,7 +89,7 @@ GUI 用法：
 
 1. 点击「打开文件」会弹出**系统原生的文件选择框**（macOS / Windows 的 Finder / 资源管理器面板，不是 Swing 自绘对话框），也可以把**单个** APK / IPA 拖入窗口；
 2. 打开 **IPA** 时默认显示 iOS 概览（图标、应用名、Bundle ID、版本 / 构建号、最低 iOS、描述文件类型、架构、加密状态），并提供「签名与描述文件」「Entitlements」「隐私权限」「Mach-O 与框架」「文件清单」「原始 JSON」标签页；「安装到设备」会切换为 iOS 模式，可把 IPA 安装到已连接的 iPhone / iPad；
-3. **APK 概览**顶部直接显示应用图标、名称、包名、版本名 / versionCode、签名方案与关键指标（大小、Min/Target SDK、权限与组件数量、ABI、zipalign 对齐、签名 MD5），右侧可直接「复制包名」「复制摘要」；左侧不再固定占用一栏，内容区占满窗口宽度；
+3. **APK 概览**顶部直接显示应用图标、名称、包名、版本名 / versionCode、签名方案与关键指标（大小、Min/Target SDK、权限与组件数量、ABI、zipalign 对齐、签名 MD5、文件 MD5），右侧可直接「复制包名」「复制摘要」；「编辑 → 复制文件 MD5」可单独复制 APK / IPA 文件本身的 MD5；左侧不再固定占用一栏，内容区占满窗口宽度；
 4. 其余标签页（签名与指纹、权限、组件、原生库与架构、来源与追踪、文件清单、原始 JSON、安装到设备）在首次点开时构建，打开大包也很快；
 5. 表格支持关键字筛选与 `Ctrl/Cmd + C` 复制选中行；
 6. 「导出 TXT」「导出 JSON」保存 UTF-8 报告，「窗口置顶」等同 APK Helper 的置顶选项；

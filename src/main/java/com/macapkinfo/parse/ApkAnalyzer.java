@@ -46,7 +46,7 @@ public final class ApkAnalyzer {
         try {
             p.on("检查文件与容器格式", 5);
             target = resolveTarget(input, info, temps, p);
-            fillFileInfo(input, target, info);
+            fillFileInfo(input, target, info, p);
 
             p.on("读取 ZIP 条目与文件清单", 15);
             zip = new ZipFile(target);
@@ -176,14 +176,17 @@ public final class ApkAnalyzer {
         }
     }
 
-    private static void fillFileInfo(File input, File target, ApkInfo info) {
+    private static void fillFileInfo(File input, File target, ApkInfo info, Progress p) throws IOException {
         LinkedHashMap<String, String> f = info.file;
         f.put("文件名", input.getName());
         f.put("完整路径", input.getAbsolutePath());
         f.put("文件大小", Digests.humanSize(input.length()) + " (" + input.length() + " 字节)");
         f.put("修改时间", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
                 .format(new java.util.Date(input.lastModified())));
-        // 占位，签名解析完成后回填；保留键顺序，避免整文件哈希（大文件很慢）
+        p.on("计算 APK 文件 MD5", 12);
+        info.fileMd5 = Digests.md5(input);
+        f.put("文件 MD5", info.fileMd5);
+        // 占位，签名解析完成后回填；保留键顺序
         f.put("签名 MD5", "解析中…");
         f.put("签名方式", "解析中…");
         if (info.containerPath != null) {

@@ -41,6 +41,8 @@ public class ApkInfo {
     public int iconResId;
     public String iconKey = "";
     public String labelKey = "";
+    /** 原始 APK 文件的 MD5（小写十六进制，区别于签名证书 MD5）。 */
+    public String fileMd5 = "";
     public long elapsedMs;
 
     public String appName() {

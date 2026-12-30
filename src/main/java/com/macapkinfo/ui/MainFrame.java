@@ -558,9 +558,22 @@ public final class MainFrame extends JFrame {
                 }
             }
         });
+        JMenuItem copyFileMd5 = item("复制文件 MD5", null);
+        copyFileMd5.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                if (current != null) {
+                    copy(current.fileMd5);
+                    status.setText("已复制 APK 文件 MD5");
+                } else if (currentIpa != null) {
+                    copy(currentIpa.fileMd5);
+                    status.setText("已复制 IPA 文件 MD5");
+                }
+            }
+        });
         edit.add(copySummary);
         edit.add(copyPkg);
         edit.add(copySign);
+        edit.add(copyFileMd5);
 
         JMenu tools = new JMenu("工具");
         tools.setFont(Theme.UI);
@@ -1229,6 +1242,7 @@ public final class MainFrame extends JFrame {
                         + "  • iOS 应用包 (.ipa)：Bundle ID / 名称 / 版本 / 构建号 / 最低 iOS / 设备族 / Xcode 构建信息\n"
                         + "  • IPA 签名与描述文件：企业 / Ad Hoc / 开发 / App Store 类型、Team ID、过期时间、证书指纹\n"
                         + "  • IPA 权限与结构：Entitlements、隐私权限 (NS*UsageDescription)、Mach-O 架构与 FairPlay 加密、内嵌框架 / 扩展\n"
+                        + "  • 文件 MD5（APK / IPA 文件本身，用于校验下载包完整性与比对官方包）\n"
                         + "  • APK 签名 MD5（证书指纹）与签名方式（v1 / v2 / v3 / v3.1 / v4）\n"
                         + "  • 签名方案版本总览：v1、v2、v3、v3.1、v4（.idsig），含签名者 SDK 范围与证书链一致性\n"
                         + "  • 权限清单：uses-permission / 自定义权限，含危险权限与高敏感权限分级、中文说明\n"
@@ -1340,6 +1354,8 @@ public final class MainFrame extends JFrame {
         t.addText("说明",
                 "证书指纹是对 X.509 证书 DER 编码计算的摘要，可用于比对官方包是否一致；"
                         + "其中「签名 MD5」就是开发者平台/第三方 SDK 常要求填写的那串 MD5。\n"
+                        + "「文件 MD5」则是对整个 APK 文件计算的摘要，用于校验下载包是否完整、是否与官方分发包一致；"
+                        + "两者含义不同，请勿混淆。\n"
                         + "「签名方式」列出该 APK 实际启用的签名方案版本（v1 / v2 / v3 / v3.1 / v4）。\n"
                         + "v2/v3/v3.1 的证书来自 ZIP 中央目录之前的 APK Signing Block；\n"
                         + "v1 来自 META-INF/*.RSA|DSA|EC 中的 PKCS#7 证书；\n"
@@ -1882,6 +1898,7 @@ public final class MainFrame extends JFrame {
         return "App Viewer " + Updater.VERSION + "\n\n"
                 + "一个跨平台的 APK / IPA / 类 APK 包信息查看工具，纯 Java 实现（JDK 8+，无第三方依赖）。\n"
                 + "Android（APK）能力：\n"
+                + "  · 文件 MD5（APK / IPA 文件本身；菜单「编辑 → 复制文件 MD5」可单独复制）\n"
                 + "  · APK 签名 MD5 与签名方式（v1 / v2 / v3 / v3.1 / v4）\n"
                 + "  · 签名方案版本 v1 / v2 / v3 / v3.1 / v4（含 .idsig 检测）\n"
                 + "  · 权限清单与风险分级\n"
@@ -2004,6 +2021,12 @@ public final class MainFrame extends JFrame {
         sign.setAlignmentX(Component.LEFT_ALIGNMENT);
         sign.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 0));
         south.add(sign);
+        JLabel fileMd5 = new JLabel("文件 MD5 " + empty(i.file.get("文件 MD5")));
+        fileMd5.setFont(Theme.MONO);
+        fileMd5.setForeground(Theme.MUTED);
+        fileMd5.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fileMd5.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 0));
+        south.add(fileMd5);
         card.add(south, BorderLayout.SOUTH);
         return card;
     }
@@ -2128,6 +2151,12 @@ public final class MainFrame extends JFrame {
         sign.setAlignmentX(Component.LEFT_ALIGNMENT);
         sign.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 0));
         south.add(sign);
+        JLabel fileMd5 = new JLabel("文件 MD5 " + empty(i.file.get("文件 MD5")));
+        fileMd5.setFont(Theme.MONO);
+        fileMd5.setForeground(Theme.MUTED);
+        fileMd5.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fileMd5.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 0));
+        south.add(fileMd5);
         card.add(south, BorderLayout.SOUTH);
         return card;
     }

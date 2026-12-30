@@ -34,7 +34,7 @@ import java.util.zip.ZipFile;
 public final class Updater {
 
     /** 当前程序版本，与 build.sh / build.bat / Info.plist 保持一致。 */
-    public static final String VERSION = "1.0.5";
+    public static final String VERSION = "1.0.6";
 
     private static final String REPO = "mylogo1024/App-Viewer";
     private static final String API_PATH = "repos/" + REPO + "/releases/latest";

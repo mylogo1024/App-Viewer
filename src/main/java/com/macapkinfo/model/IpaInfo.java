@@ -41,6 +41,8 @@ public class IpaInfo {
     public String appDir = "";
     public String executable = "";
     public String bundleId = "";
+    /** 原始 IPA 文件的 MD5（小写十六进制）。 */
+    public String fileMd5 = "";
     public long elapsedMs;
 
     public String appName() {

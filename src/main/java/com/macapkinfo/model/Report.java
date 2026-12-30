@@ -200,6 +200,7 @@ public final class Report {
         sb.append("权限数: ").append(i.permissions.size()).append('\n');
         sb.append("组件数: ").append(i.components.size()).append('\n');
         sb.append("文件名: ").append(get(i.file, "文件名")).append('\n');
+        sb.append("文件 MD5: ").append(get(i.file, "文件 MD5")).append('\n');
         sb.append("签名 MD5: ").append(get(i.file, "签名 MD5")).append('\n');
         sb.append("签名方式: ").append(get(i.file, "签名方式")).append('\n');
         sb.append("是否加固: ").append(i.packing.status).append('\n');
@@ -225,6 +226,7 @@ public final class Report {
         root.put("analyzedPath", i.analyzedPath);
         root.put("containerPath", i.containerPath);
         root.put("elapsedMs", Long.valueOf(i.elapsedMs));
+        root.put("fileMd5", i.fileMd5);
         root.put("iconPath", i.iconPath);
         root.put("iconBytes", Integer.valueOf(i.icon == null ? 0 : i.icon.length));
         root.put("file", new LinkedHashMap<String, String>(i.file));
@@ -427,6 +429,7 @@ public final class Report {
         sb.append("证书 SHA-1: ").append(i.primaryCert() == null ? "无" : i.primaryCert().sha1Pretty()).append('\n');
         sb.append("隐私权限数: ").append(i.privacy.size()).append('\n');
         sb.append("文件名: ").append(get(i.file, "文件名")).append('\n');
+        sb.append("文件 MD5: ").append(get(i.file, "文件 MD5")).append('\n');
         sb.append("大小: ").append(get(i.file, "文件大小")).append('\n');
         return sb.toString();
     }
@@ -441,6 +444,7 @@ public final class Report {
         root.put("generatedAt", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()));
         root.put("analyzedPath", i.analyzedPath);
         root.put("elapsedMs", Long.valueOf(i.elapsedMs));
+        root.put("fileMd5", i.fileMd5);
         root.put("iconPath", i.iconPath);
         root.put("iconBytes", Integer.valueOf(i.icon == null ? 0 : i.icon.length));
         root.put("file", new LinkedHashMap<String, String>(i.file));

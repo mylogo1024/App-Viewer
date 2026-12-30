@@ -662,12 +662,14 @@ public final class IpaAnalyzer {
     }
 
     // ------------------------------------------------------------------- end
-    private static void finish(File input, IpaInfo info) {
+    private static void finish(File input, IpaInfo info) throws IOException {
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
         info.file.put("文件名", input.getName());
         info.file.put("完整路径", input.getAbsolutePath());
         info.file.put("文件大小", Digests.humanSize(input.length()) + " (" + input.length() + " 字节)");
         info.file.put("修改时间", fmt.format(new Date(input.lastModified())));
+        info.fileMd5 = Digests.md5(input);
+        info.file.put("文件 MD5", info.fileMd5);
         info.file.put("类型", "iOS 应用包 (.ipa)");
         info.file.put("主 App 目录", info.appDir);
         info.file.put("签名状态", info.signing.containsKey("代码签名") ? info.signing.get("代码签名") : "未知");
